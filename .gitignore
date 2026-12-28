@@ -1,0 +1,21 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+runs/
+.env
+
+# External scanner components — fetched by scripts/get-tools.ps1 (too large for git;
+# some carry their own licences). The folder's README is kept.
+tools/*
+!tools/README.md
+
+# Local LLM model weights (pulled with `ollama pull`) and in-project browsers
+models/
+browsers/
+
+# OWASP ZAP working directory (created by `dast zap`)
+.zap/
+
+# Lab flag file (regenerated locally)
+vulnlab/secret.txt

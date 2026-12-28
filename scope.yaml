@@ -1,0 +1,28 @@
+# Safety policy for the scanner. Targets and credentials are supplied at scan time
+# (in the console or on the CLI) — nothing app-specific is hardcoded here.
+authorization:
+  reference: "Local lab on my own machine"
+  expires: 2027-12-31        # requests are refused after this date
+
+# Optional: pre-filled suggestions in the console's Target box. Leave empty to
+# drive everything by the URL you type. Any URL you scan must still resolve inside
+# allowed_networks below.
+targets: []
+
+# Optional known entry points (with query parameters) for apps that build their
+# API calls in JavaScript. Leave empty for ordinary sites.
+seed_urls: []
+
+# THE HARD BOUNDARY: every IP a target resolves to must fall in these ranges.
+# Loopback only keeps this a local/lab tool. Widen it ONLY for targets you are
+# explicitly authorised to test over the network.
+allowed_networks: ["127.0.0.0/8", "::1/128"]
+
+limits:
+  requests_per_second: 5
+  max_requests: 1000
+  timeout_seconds: 20
+  max_response_bytes: 2000000
+
+# Methods that run without asking. Anything else needs human approval.
+auto_approve_methods: ["GET", "HEAD", "OPTIONS"]

@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DAST Agent · Live console</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f3f3f1; --surface-1: #ffffff; --surface-2: #f7f7f5; --border: #e3e3e0; --grid: #ececea;
+  --text-primary: #191919; --text-secondary: #666666;
+  --series-1: #257de0; --series-2: #f47230;
+  --good: #0aac23; --good-text: #006c10; --warning: #fbb315; --critical: #dc3c3d;
+  --accent: #257de0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0f0f0f; --surface-1: #191919; --surface-2: #212121; --border: #2e2e2e; --grid: #262626;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --series-1: #338ced; --series-2: #e76624;
+    --good-text: #0aac23; --accent: #338ced;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text-primary); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 20px; background: var(--surface-1); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 2; }
+h1 { font-size: 16px; margin: 0 8px 0 0; font-weight: 600; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1; }
+label.inline { display: flex; gap: 6px; align-items: center; color: var(--text-secondary); font-size: 13px; }
+select, input { font: inherit; color: inherit; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+input[type=number] { width: 72px; }
+button { font: inherit; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); padding: 6px 12px; cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.danger { border-color: var(--critical); color: var(--critical); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+.pill { display: inline-flex; gap: 6px; align-items: center; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); font-size: 13px; }
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-secondary); }
+.pill.running .dot { background: var(--series-1); animation: pulse 1.2s infinite; }
+.pill.finished .dot { background: var(--good); }
+.pill.error .dot, .pill.halted .dot, .pill.stopped .dot { background: var(--critical); }
+@keyframes pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .pill.running .dot { animation: none; } }
+#banner { display: none; margin: 12px 20px 0; padding: 8px 12px; border: 1px solid var(--critical); color: var(--critical); border-radius: 8px; font-size: 13px; }
+#message { padding: 8px 20px; color: var(--text-secondary); font-size: 13px; min-height: 34px; }
+main { padding: 0 20px 16px; display: grid; gap: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
+.tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.tile .label { color: var(--text-secondary); font-size: 12px; }
+.tile .value { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.tile .sub { color: var(--text-secondary); font-size: 12px; min-height: 18px; }
+.grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); gap: 16px; align-items: start; }
+.col { display: grid; gap: 16px; min-width: 0; }
+section.panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.panel-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.panel-head h2 { font-size: 14px; margin: 0; font-weight: 600; }
+.panel-head .hint { color: var(--text-secondary); font-size: 12px; flex: 1; }
+.scroll { overflow: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th { position: sticky; top: 0; background: var(--surface-1); text-align: left; font-weight: 500; color: var(--text-secondary); padding: 6px 10px; border-bottom: 1px solid var(--border); }
+td { padding: 4px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.url { font-family: ui-monospace, Consolas, monospace; max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.muted { color: var(--text-secondary); }
+.bad { color: var(--critical); }
+.empty { padding: 18px 14px; color: var(--text-secondary); font-size: 13px; }
+#traffic-wrap { height: 380px; }
+#endpoints-wrap { height: 320px; }
+.res { padding: 12px 14px; display: grid; gap: 12px; }
+.meter .row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.meter .row span:last-child { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.bar { height: 8px; background: var(--grid); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+.bar > span { display: block; height: 100%; width: 0; background: var(--series-1); border-radius: 4px; transition: width .4s; }
+.bar > span.high { background: var(--warning); }
+#progress-wrap { display: none; margin: 4px 20px 0; }
+.progress-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+.progress-head #progress-pct { font-variant-numeric: tabular-nums; }
+.progress-track { height: 10px; background: var(--grid); border-radius: 5px; overflow: hidden; }
+.progress-track > span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 5px; transition: width .4s; }
+.llm-sum { display: flex; gap: 22px; align-items: baseline; padding: 12px 14px 4px; }
+.llm-sum .big { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.llm-sum .lbl { color: var(--text-secondary); font-size: 12px; }
+.llm-budget { padding: 0 14px 10px; }
+.llm-budget .t { font-size: 12px; color: var(--text-secondary); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.llm-sub { font-size: 11px; color: var(--text-secondary); padding: 8px 14px 2px; text-transform: uppercase; letter-spacing: .04em; border-top: 1px solid var(--grid); }
+#llm-breakdown td:first-child, #llm-ledger td:nth-child(2) { font-family: ui-monospace, Consolas, monospace; }
+table.kv td { padding: 3px 0; border: 0; font-size: 13px; }
+table.kv td:last-child { text-align: right; color: var(--text-secondary); }
+table.kv td.indent { padding-left: 14px; color: var(--text-secondary); }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); }
+.sw { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+#chart { position: relative; }
+#chart svg { display: block; width: 100%; height: 150px; }
+#chart text { font-size: 11px; fill: var(--text-secondary); }
+#tip { position: absolute; top: 0; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; font-size: 12px; display: none; box-shadow: 0 4px 14px rgba(0,0,0,.18); white-space: nowrap; }
+ul.checks { list-style: none; margin: 0; padding: 0; }
+ul.checks details { border-bottom: 1px solid var(--grid); }
+ul.checks summary { display: grid; grid-template-columns: 84px 1fr auto; gap: 8px; align-items: center; padding: 8px 14px; cursor: pointer; list-style: none; }
+ul.checks summary::-webkit-details-marker { display: none; }
+.st { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.st.pass { color: var(--good-text); }
+.st.fail { color: var(--critical); }
+.st.waiting { color: var(--text-secondary); font-weight: 400; }
+.sev { font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--text-secondary); margin-left: 6px; }
+.sev.critical { color: var(--critical); border-color: var(--critical); }
+.sev.high { color: var(--critical); }
+.sev.medium { color: var(--warning); }
+.sev.kind { color: var(--accent); border-color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+.sev.llm { color: var(--warning); border-color: var(--warning); }
+.count { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.examples { padding: 0 14px 10px 106px; font-size: 12px; color: var(--text-secondary); }
+.examples div { overflow-wrap: anywhere; margin-top: 4px; }
+.examples code { font-family: ui-monospace, Consolas, monospace; color: var(--text-primary); }
+.triage { margin-top: 8px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; display: grid; gap: 4px; }
+.triage-head { display: flex; gap: 8px; align-items: center; }
+.triage .verdict { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 4px; border: 1px solid var(--border); text-transform: capitalize; }
+.verdict.confirmed { color: #fff; background: var(--critical); border-color: var(--critical); }
+.verdict.likely { color: var(--critical); }
+.verdict.uncertain { color: var(--warning); }
+.verdict.false_positive { color: var(--good-text); }
+#agent-log { padding: 4px 0; font-size: 12.5px; }
+.ev { padding: 5px 14px; border-bottom: 1px solid var(--grid); display: grid; grid-template-columns: 74px 1fr; gap: 8px; }
+.ev .tag { font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
+.ev.plan .tag, .ev.planning .tag { color: var(--accent); }
+.ev.test .tag { color: var(--text-secondary); }
+.ev.vuln .tag { color: var(--critical); }
+.ev.safe .tag { color: var(--good-text); }
+.ev.note .tag { color: var(--warning); }
+.ev.call .tag { color: var(--series-1); }
+.ev.call .body { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ev .body { overflow-wrap: anywhere; }
+.ev .why { color: var(--text-secondary); }
+.ev code { font-family: ui-monospace, Consolas, monospace; }
+.ev .path { font-family: ui-monospace, Consolas, monospace; color: var(--text-primary); }
+footer { padding: 0 20px 16px; color: var(--text-secondary); font-size: 12px; }
+footer code { font-family: ui-monospace, Consolas, monospace; }
+@media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>DAST Agent · Live console</h1>
+  <div class="controls">
+    <label class="inline">Target <input id="target" list="targets-list" placeholder="http://localhost:3000" size="24" autocomplete="off" spellcheck="false" title="Any http(s) URL whose host resolves inside allowed_networks (loopback in the lab). Pick a known target or type a new one."><datalist id="targets-list"></datalist></label>
+    <label class="inline">Engine <select id="engine" title="The scanning tool. Only the built-in scanner is wired in so far."></select></label>
+    <label class="inline" title="Which LLM is configured. The scan itself is rule-based today; the model will triage findings in a later phase."><select id="model"></select></label>
+    <label class="inline" title="Also send SQLi/XSS/redirect/traversal payloads to discovered parameters."><input type="checkbox" id="active" checked> Active tests</label>
+    <label class="inline" id="auth-label" title="Grey-box: log in with the credentials and login sequence below before scanning."><input type="checkbox" id="authenticate" checked> Login first</label>
+    <label class="inline" id="cred-email-label"><input id="login-email" type="text" placeholder="email / username" autocomplete="off" spellcheck="false" size="16"></label>
+    <label class="inline" id="cred-pass-label"><input id="login-password" type="password" placeholder="password" autocomplete="off" size="13"></label>
+    <label class="inline" title="After the scan, have the configured local LLM review each finding. Needs Ollama running."><input type="checkbox" id="triage" checked> LLM triage</label>
+    <label class="inline">Pages <input id="max-pages" type="number" min="1" max="5000" value="150"></label>
+    <label class="inline">Depth <input id="max-depth" type="number" min="0" max="10" value="4"></label>
+    <label class="inline" id="tests-label" title="LLM engine only: how many tests the model should plan and run."><span id="tests-wrap" style="display:none">Tests <input id="max-tests" type="number" min="1" max="1000" value="100"></span></label>
+    <button id="login-script-btn" type="button" title="Provide a JavaScript login sequence for single-page apps">Login script ▾</button>
+    <button id="start" class="primary">Start scan</button>
+    <button id="stop" disabled>Stop</button>
+    <button id="kill" class="danger">Kill switch</button>
+  </div>
+  <div id="login-script-row" style="display:none; margin-top:8px">
+    <label class="inline" style="align-items:flex-start; width:100%; gap:8px">
+      <span style="white-space:nowrap" title="Runs in a headless browser, inside the target page, with email and password in scope. Set a token in localStorage or let it set cookies; optionally return the token. Overrides the scope.yaml HTTP login. Leave empty to use that instead.">Login script (JS)</span>
+      <textarea id="login-script" rows="4" spellcheck="false" placeholder="// Runs in the target page. `email` and `password` are in scope.&#10;const r = await fetch('/rest/user/login', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email, password})});&#10;const d = await r.json();&#10;document.cookie = 'token=' + d.authentication.token;  // app's session cookie&#10;localStorage.setItem('token', d.authentication.token);&#10;return d.authentication.token;  // returned value is used as the Bearer token" style="flex:1; min-width:340px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; padding:6px; border-radius:6px"></textarea>
+    </label>
+    <div id="login-script-note" class="sub" style="margin-top:4px"></div>
+  </div>
+  <span id="status" class="pill"><span class="dot"></span><span id="status-text">Connecting…</span></span>
+</header>
+<div id="banner">⛔ Kill switch is active: the scanner will not send any requests.</div>
+<div id="message"></div>
+<div id="progress-wrap">
+  <div class="progress-head"><span id="progress-label">—</span><span id="progress-pct">0%</span></div>
+  <div class="progress-track"><span id="progress-fill"></span></div>
+</div>
+<main>
+  <div class="tiles">
+    <div class="tile"><div class="label">Requests sent</div><div class="value" id="t-requests">0</div><div class="sub" id="t-blocked"></div></div>
+    <div class="tile"><div class="label">Pages crawled</div><div class="value" id="t-pages">0</div><div class="sub" id="t-pages-sub"></div></div>
+    <div class="tile"><div class="label">Endpoints found</div><div class="value" id="t-endpoints">0</div><div class="sub" id="t-endpoints-sub"></div></div>
+    <div class="tile"><div class="label">Checks failing</div><div class="value" id="t-failing">0</div><div class="sub" id="t-failing-sub"></div></div>
+    <div class="tile"><div class="label">Elapsed</div><div class="value" id="t-elapsed">0:00</div><div class="sub"></div></div>
+    <div class="tile"><div class="label">Request rate</div><div class="value" id="t-rate">0.0</div><div class="sub">requests per second</div></div>
+    <div class="tile"><div class="label">LLM tokens</div><div class="value" id="t-tokens">0</div><div class="sub" id="t-tokens-sub">model idle</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="col">
+      <section class="panel">
+        <div class="panel-head"><h2>Live traffic</h2><span class="hint">Every request the gateway handled, including blocked ones</span>
+          <label class="inline"><input type="checkbox" id="follow" checked> Follow</label></div>
+        <div class="scroll" id="traffic-wrap">
+          <table><thead><tr><th>Time</th><th>Method</th><th>Status</th><th>Time taken</th><th>Size</th><th>URL</th></tr></thead>
+          <tbody id="traffic"></tbody></table>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Endpoints</h2><span class="hint">Discovered from links, forms, scripts and robots.txt</span>
+          <input id="filter" placeholder="Filter" aria-label="Filter endpoints"></div>
+        <div class="scroll" id="endpoints-wrap">
+          <table><thead><tr><th>Method</th><th>Path</th><th>Parameters</th><th>Found in</th><th>Status</th></tr></thead>
+          <tbody id="endpoints"></tbody></table>
+        </div>
+      </section>
+      <section class="panel" id="agent-panel" style="display:none">
+        <div class="panel-head"><h2 id="agent-title">Engine activity</h2><span class="hint" id="agent-hint">Live progress from the selected engine</span>
+          <span id="agent-progress" class="count"></span></div>
+        <div class="scroll" id="agent-log" style="height:300px"></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="panel">
+        <div class="panel-head"><h2>Resources</h2><span class="hint">Updates every 2 seconds</span></div>
+        <div class="res">
+          <div class="meter"><div class="row"><span>System RAM</span><span id="m-ram">—</span></div><div class="bar"><span id="b-ram"></span></div></div>
+          <div class="meter"><div class="row"><span>CPU (all cores)</span><span id="m-cpu">—</span></div><div class="bar"><span id="b-cpu"></span></div></div>
+          <div class="meter"><div class="row"><span>GPU memory</span><span id="m-gpu">—</span></div><div class="bar"><span id="b-gpu"></span></div></div>
+          <table class="kv"><tbody id="kv"></tbody></table>
+          <div>
+            <div class="row" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+              <span style="font-size:13px">Memory over the last 5 minutes</span>
+              <span class="legend"><span><span class="sw" style="background:var(--series-1)"></span>Scanner</span><span><span class="sw" style="background:var(--series-2)"></span>Lab containers</span></span>
+            </div>
+            <div id="chart"><svg id="chart-svg" role="img" aria-label="Memory use of the scanner and the lab containers over time"></svg><div id="tip"></div></div>
+          </div>
+        </div>
+      </section>
+      <section class="panel" id="llm-panel" style="display:none">
+        <div class="panel-head"><h2>LLM usage</h2><span class="hint">Where the model's tokens went, and what it did</span></div>
+        <div class="llm-sum">
+          <div><div class="big" id="llm-total">0</div><div class="lbl">tokens used</div></div>
+          <div><div class="big" id="llm-calls">0</div><div class="lbl">model calls</div></div>
+          <div><div class="big" id="llm-model" style="font-size:14px">—</div><div class="lbl">model</div></div>
+        </div>
+        <div class="llm-budget"><div class="bar"><span id="llm-budget-fill"></span></div><div class="t" id="llm-budget-text"></div></div>
+        <div class="llm-sub">By action</div>
+        <div class="scroll" style="max-height:150px">
+          <table><thead><tr><th>Action</th><th>Calls</th><th>Tokens</th></tr></thead><tbody id="llm-breakdown"></tbody></table>
+        </div>
+        <div class="llm-sub">Recent calls (newest first)</div>
+        <div class="scroll" style="max-height:200px">
+          <table><thead><tr><th>Time</th><th>Action</th><th>Prompt→Reply</th><th>Total</th></tr></thead><tbody id="llm-ledger"></tbody></table>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h2>Test cases</h2><span class="hint">Passive checks, run on every response; they send no extra requests</span></div>
+        <ul class="checks" id="checks"></ul>
+      </section>
+    </div>
+  </div>
+</main>
+<footer>Only scan systems you own or have written permission to test. Results folder: <code id="run-dir">—</code></footer>
+
+<script>
+"use strict";
+const TOKEN = "__TOKEN__";
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;  // target data is only ever set as text, never as HTML
+  return e;
+}
+const fmtBytes = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+const fmtMB = (mb) => mb == null ? "—" : mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${Math.round(mb)} MB`;
+const clock = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour12: false });
+const LABELS = { idle: "Idle", running: "Running", finished: "Finished", stopped: "Stopped", halted: "Halted", error: "Error" };
+
+let catalog = [];
+let S;
+let killActive = false;
+
+function reset() {
+  S = { requests: 0, blocked: 0, pages: 0, maxPages: 0, endpoints: new Map(), checks: new Map(),
+        started: null, finished: null, tokens: 0, calls: 0, engine: "", lastTest: null, zapPct: 0,
+        prog: null, llm: { total: 0, calls: 0, budget: 0, model: "", byAction: new Map(), ledger: [] } };
+  $("t-tokens").textContent = "0";
+  $("t-tokens-sub").textContent = "model idle";
+  $("llm-panel").style.display = "none";
+  $("llm-breakdown").replaceChildren();
+  $("llm-ledger").replaceChildren();
+  renderProgress();
+  $("agent-log").replaceChildren();
+  $("agent-progress").textContent = "";
+  $("traffic").replaceChildren();
+  $("endpoints").replaceChildren();
+  $("checks").replaceChildren(...catalog.map((c) => checkItem({ ...c, tested: 0, failed: 0, status: "waiting", examples: [] })));
+  updateTiles();
+}
+
+function msg(text) { $("message").textContent = text || ""; }
+
+function setStatus(status) {
+  $("status").className = `pill ${status}`;
+  $("status-text").textContent = LABELS[status] || status;
+  const running = status === "running";
+  $("start").disabled = running || killActive;
+  $("stop").disabled = !running;
+}
+
+function setKill(active) {
+  killActive = active;
+  $("banner").style.display = active ? "block" : "none";
+  $("kill").textContent = active ? "Release kill switch" : "Kill switch";
+  $("kill").className = active ? "" : "danger";
+  $("start").disabled = active || $("status").classList.contains("running");
+}
+
+async function api(path, body) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Dast-Token": TOKEN },
+    body: JSON.stringify(body || {}),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${response.status}`);
+  return data;
+}
+
+$("start").onclick = () => api("/api/scan", {
+  target: $("target").value,
+  engine: $("engine").value,
+  active: $("active").checked,
+  authenticate: $("authenticate").checked,
+  triage: $("triage").checked,
+  max_pages: Number($("max-pages").value),
+  max_depth: Number($("max-depth").value),
+  max_tests: Number($("max-tests").value),
+  login_email: ($("login-email").value.trim() || null),
+  login_password: ($("login-password").value || null),
+  login_script: ($("login-script").value.trim() || null),
+}).catch((e) => msg(`Could not start: ${e.message}`));
+$("engine").addEventListener("change", syncEngine);
+function syncEngine() {
+  const engine = $("engine").value;
+  const llm = engine === "llm", zap = engine === "zap", combined = engine === "combined";
+  $("tests-wrap").style.display = llm ? "" : "none";
+  $("agent-panel").style.display = (llm || zap || combined) ? "" : "none";
+  $("agent-title").textContent = zap ? "ZAP activity" : combined ? "Combined engine activity"
+    : llm ? "LLM activity" : "Engine activity";
+  $("agent-hint").textContent = zap
+    ? "ZAP spider and active-scan progress, and each alert it raises"
+    : combined
+    ? "Each stage of the pipeline (fingerprint → crawl → discovery → vuln scan → SQLi → XSS) and what it finds"
+    : "What the model decides to test, and its verdicts (reasoning shown)";
+}
+let browserLogin = false;
+$("login-script-btn").onclick = () => {
+  const row = $("login-script-row");
+  row.style.display = row.style.display === "none" ? "" : "none";
+};
+function syncAuth() {
+  const on = $("authenticate").checked;
+  $("login-script-btn").disabled = !on;
+  $("cred-email-label").style.display = on ? "" : "none";
+  $("cred-pass-label").style.display = on ? "" : "none";
+  if (!on) $("login-script-row").style.display = "none";
+  $("login-script-note").textContent = browserLogin
+    ? "Grey-box: the login sequence runs in a headless browser (the target page) with the credentials above, and the harvested session is reused for the scan."
+    : "Playwright/Chromium not detected — run `playwright install chromium` to use a browser login sequence.";
+}
+$("authenticate").addEventListener("change", syncAuth);
+$("stop").onclick = () => api("/api/stop").catch((e) => msg(e.message));
+$("kill").onclick = () => api(killActive ? "/api/resume" : "/api/kill").then((s) => setKill(s.kill_switch)).catch((e) => msg(e.message));
+$("filter").oninput = () => { for (const tr of S.endpoints.values()) applyFilter(tr); };
+
+// ---- tiles ----
+let tilesQueued = false;
+function updateTilesSoon() {
+  if (!tilesQueued) { tilesQueued = true; requestAnimationFrame(() => { tilesQueued = false; updateTiles(); }); }
+}
+function updateTiles() {
+  $("t-requests").textContent = S.requests;
+  $("t-blocked").textContent = S.blocked ? `${S.blocked} blocked by policy` : "";
+  $("t-pages").textContent = S.pages;
+  $("t-pages-sub").textContent = S.maxPages ? `limit ${S.maxPages}` : "";
+  $("t-endpoints").textContent = S.endpoints.size;
+  const fallback = [...S.endpoints.values()].filter((tr) => tr.dataset.fallback === "1").length;
+  $("t-endpoints-sub").textContent = fallback ? `${fallback} answered with the home page` : "";
+  const failing = [...S.checks.values()].filter((c) => c.status === "fail").length;
+  $("t-failing").textContent = failing;
+  $("t-failing-sub").textContent = `of ${catalog.length} checks`;
+  const end = S.finished || (S.started ? Date.now() / 1000 : null);
+  const secs = S.started ? Math.max(0, end - S.started) : 0;
+  $("t-elapsed").textContent = `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, "0")}`;
+  $("t-rate").textContent = secs >= 1 ? (S.requests / secs).toFixed(1) : "0.0";
+}
+setInterval(() => { if (S && S.started && !S.finished) updateTiles(); }, 1000);
+
+// ---- traffic ----
+function addRequest(e) {
+  if (e.outcome === "blocked") S.blocked++; else S.requests++;
+  const tr = el("tr");
+  let status;
+  if (e.outcome === "blocked") status = el("td", "bad", "⛔ blocked");
+  else if (e.outcome === "error") status = el("td", "bad", "⚠ error");
+  else status = el("td", null, String(e.status));
+  const url = el("td", "url", e.reason && e.outcome !== "ok" ? `${e.url}  (${e.reason})` : e.url);
+  url.title = url.textContent;
+  tr.append(el("td", "muted", clock(e.ts)), el("td", null, e.method), status,
+    el("td", "muted", e.ms != null ? `${e.ms} ms` : ""), el("td", "muted", e.bytes != null ? fmtBytes(e.bytes) : ""), url);
+  const body = $("traffic");
+  body.append(tr);
+  while (body.rows.length > 500) body.deleteRow(0);
+  if ($("follow").checked) { const w = $("traffic-wrap"); w.scrollTop = w.scrollHeight; }
+}
+
+// ---- endpoints ----
+function applyFilter(tr) {
+  const q = $("filter").value.trim().toLowerCase();
+  tr.style.display = !q || tr.dataset.search.includes(q) ? "" : "none";
+}
+function upsertEndpoint(ep) {
+  const key = `${ep.method} ${ep.path}`;
+  let tr = S.endpoints.get(key);
+  if (!tr) { tr = el("tr"); S.endpoints.set(key, tr); $("endpoints").append(tr); }
+  const path = el("td", "url", ep.path);
+  path.title = ep.path;
+  let status = ep.status == null ? "not fetched" : String(ep.status);
+  if (ep.fallback) status += " · home page";
+  tr.replaceChildren(el("td", null, ep.method), path, el("td", "muted", ep.params.join(", ")),
+    el("td", "muted", ep.sources.join(", ")), el("td", ep.status == null || ep.fallback ? "muted" : null, status));
+  tr.dataset.search = `${key} ${ep.params.join(" ")}`.toLowerCase();
+  tr.dataset.fallback = ep.fallback ? "1" : "0";
+  applyFilter(tr);
+}
+
+// ---- checks ----
+const STATUS_TEXT = { pass: "✓ Pass", fail: "✗ Failing", waiting: "○ Waiting" };
+function checkItem(c) {
+  const li = el("li");
+  li.id = `check-${c.id}`;
+  const details = el("details");
+  const summary = el("summary");
+  const name = el("span", null, c.name);
+  if (c.kind === "active") name.append(el("span", "sev kind", "active"));
+  if (c.kind === "llm") name.append(el("span", "sev llm", "LLM · unverified"));
+  if (c.kind === "zap") name.append(el("span", "sev kind", c.verified ? "ZAP · confirmed" : "ZAP"));
+  if (c.kind === "tool") name.append(el("span", "sev kind", (c.tool || "tool") + (c.verified ? " · confirmed" : "")));
+  name.append(el("span", `sev ${c.severity}`, c.severity));
+  summary.append(el("span", `st ${c.status}`, STATUS_TEXT[c.status]), name,
+    el("span", "count", c.status === "waiting" ? "not run yet" : `${c.tested} tested · ${c.failed} failing`));
+  const ex = el("div", "examples");
+  ex.append(el("div", null, c.description));
+  for (const x of c.examples) {
+    const row = el("div");
+    const tail = x.evidence + (x.confidence ? ` [${x.confidence} confidence]` : "");
+    row.append(el("code", null, x.url), document.createTextNode(` — ${tail}`));
+    ex.append(row);
+  }
+  if (c.failed > c.examples.length) ex.append(el("div", null, `…and ${c.failed - c.examples.length} more`));
+  if (c.triage) {
+    const t = el("div", "triage");
+    const head = el("div", "triage-head");
+    head.append(el("span", `verdict ${c.triage.assessment}`, c.triage.assessment.replace("_", " ")),
+      el("span", "muted", "model's view"));
+    t.append(head, el("div", null, c.triage.explanation));
+    if (c.triage.remediation) { const r = el("div"); r.append(el("b", null, "Fix: "), document.createTextNode(c.triage.remediation)); t.append(r); }
+    ex.append(t);
+  }
+  details.append(summary, ex);
+  li.append(details);
+  return li;
+}
+function updateCheck(c) {
+  S.checks.set(c.id, c);
+  const old = $(`check-${c.id}`);
+  const item = checkItem(c);
+  if (old) {
+    item.querySelector("details").open = old.querySelector("details").open;
+    old.replaceWith(item);
+  } else $("checks").append(item);
+}
+
+// ---- LLM tokens & usage ----
+const fmtNum = (n) => (n == null) ? "0" : n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(n);
+function onLLM(e) {
+  S.tokens = e.total_tokens;
+  S.calls = e.calls;
+  $("t-tokens").textContent = fmtNum(e.total_tokens);
+  const pct = e.budget ? ` · ${Math.round(e.total_tokens / e.budget * 100)}% of budget` : "";
+  $("t-tokens-sub").textContent = `${e.calls} call${e.calls === 1 ? "" : "s"} · ${e.model}${pct}`;
+  // Per-call accounting for the "LLM usage" panel.
+  const L = S.llm;
+  L.total = e.total_tokens; L.calls = e.calls; L.budget = e.budget; L.model = e.model;
+  const action = e.action || e.role || "call";
+  const agg = L.byAction.get(action) || { calls: 0, tokens: 0 };
+  agg.calls++; agg.tokens += e.tokens || 0;
+  L.byAction.set(action, agg);
+  L.ledger.push({ ts: e.ts, action, prompt: e.prompt_tokens, completion: e.completion_tokens, tokens: e.tokens });
+  if (L.ledger.length > 120) L.ledger.shift();
+  renderLLM();
+  // Interleave each API call into the live activity feed, so it reads like the log file.
+  ensureAgentPanel();
+  const dur = e.ms ? ` · ${(e.ms / 1000).toFixed(1)}s` : "";
+  agentRow("call", "api", [txt(`${action} · ${fmtNum(e.prompt_tokens)}→${fmtNum(e.completion_tokens)} = ${fmtNum(e.tokens)} tokens${dur}`)]);
+}
+function ensureAgentPanel() {
+  const p = $("agent-panel");
+  if (p.style.display === "none") {
+    p.style.display = "";
+    $("agent-title").textContent = "LLM activity";
+    $("agent-hint").textContent = "Each model call, the attacks it plans, and its verdicts — live";
+  }
+}
+function renderLLM() {
+  const L = S.llm;
+  $("llm-panel").style.display = "";
+  $("llm-total").textContent = fmtNum(L.total);
+  $("llm-calls").textContent = L.calls;
+  $("llm-model").textContent = L.model || "—";
+  const bpct = L.budget ? Math.min(100, (L.total / L.budget) * 100) : 0;
+  const fill = $("llm-budget-fill");
+  fill.style.width = `${bpct.toFixed(1)}%`;
+  fill.className = bpct >= 85 ? "high" : "";
+  $("llm-budget-text").textContent = L.budget
+    ? `${fmtNum(L.total)} / ${fmtNum(L.budget)} tokens · ${Math.round(bpct)}% of budget`
+    : `${fmtNum(L.total)} tokens`;
+  const breakdown = [...L.byAction.entries()].map(([a, v]) => {
+    const tr = el("tr");
+    const act = el("td", "url", a); act.title = a;
+    tr.append(act, el("td", null, String(v.calls)), el("td", null, fmtNum(v.tokens)));
+    return tr;
+  });
+  $("llm-breakdown").replaceChildren(...breakdown);
+  const led = L.ledger.slice(-40).reverse().map((r) => {
+    const tr = el("tr");
+    const act = el("td", "url", r.action); act.title = r.action;
+    tr.append(el("td", "muted", clock(r.ts)), act,
+      el("td", "muted", `${fmtNum(r.prompt)}→${fmtNum(r.completion)}`), el("td", null, fmtNum(r.tokens)));
+    return tr;
+  });
+  $("llm-ledger").replaceChildren(...led);
+}
+
+// ---- overall scan progress ----
+function fracWithin() {
+  const p = S.prog;
+  if (!p) return 0;
+  if (p.frac != null) return p.frac;                 // backend-reported (combined, triage)
+  if (p.phase === "crawl") return S.maxPages ? Math.min(1, S.pages / S.maxPages) : 0;
+  if (p.phase === "engine") {
+    if (S.engine === "llm" && S.lastTest && S.lastTest.total) return Math.min(1, S.lastTest.n / S.lastTest.total);
+    if (S.engine === "zap") return Math.min(1, S.zapPct / 100);
+  }
+  return 0;
+}
+function renderProgress() {
+  const p = S && S.prog;
+  const wrap = $("progress-wrap");
+  if (!p) { wrap.style.display = "none"; return; }
+  wrap.style.display = "";
+  const pct = p.done ? 100 : Math.min(100, ((p.i - 1 + fracWithin()) / p.n) * 100);
+  $("progress-fill").style.width = `${pct.toFixed(1)}%`;
+  $("progress-pct").textContent = `${Math.round(pct)}%`;
+  $("progress-label").textContent = p.done ? "Done" : `${p.label} — phase ${p.i} of ${p.n}`;
+}
+function onProgress(e) {
+  if (!S.prog) S.prog = { i: 1, n: 1, phase: "", label: "Working", frac: null, done: false };
+  if (e.i != null) { S.prog.i = e.i; S.prog.n = e.n; S.prog.phase = e.phase; S.prog.label = e.label; S.prog.frac = null; }
+  if (e.frac != null) S.prog.frac = e.frac;
+  renderProgress();
+}
+
+// ---- LLM activity (agent engine) ----
+function agentRow(cls, tag, nodes) {
+  const row = el("div", `ev ${cls}`);
+  row.append(el("span", "tag", tag));
+  const body = el("div", "body");
+  body.append(...nodes);
+  row.append(body);
+  const log = $("agent-log");
+  log.append(row);
+  while (log.children.length > 600) log.firstChild.remove();
+  log.scrollTop = log.scrollHeight;
+}
+function txt(s) { return document.createTextNode(s); }
+function onAgent(e) {
+  switch (e.phase) {
+    case "note": agentRow("note", "note", [txt(e.message)]); break;
+    case "planning": agentRow("planning", "call", [txt(`Round ${e.round}: asking the model to choose tests…`)]); break;
+    case "plan":
+      for (const a of e.actions) {
+        const path = el("span", "path", a.path);
+        agentRow("plan", a.attack, [path, txt(` · param `), el("code", null, a.param),
+          ...(a.why ? [el("div", "why", `↳ ${a.why}`)] : [])]);
+      }
+      break;
+    case "test":
+      if (e.param === "" && e.attack) { S.zapPct = e.n; $("agent-progress").textContent = `${e.attack}: ${e.n}%`; }
+      else {
+        S.lastTest = { n: e.n, total: e.total };
+        $("agent-progress").textContent = `test ${e.n} of ${e.total}`;
+        agentRow("test", "run", [txt(`${e.n}/${e.total} `), el("span", "path", e.path),
+          txt(` · `), el("code", null, e.param), txt(` — ${e.attack}, ${e.payloads} payload(s)`)]);
+      }
+      renderProgress();
+      break;
+    case "verdict": {
+      const path = el("span", "path", e.path);
+      const nodes = [path, txt(` · `), el("code", null, e.param),
+        txt(`  ${e.vulnerable ? "VULNERABLE" : "not vulnerable"} (${e.confidence})`)];
+      if (e.explanation) nodes.push(el("div", "why", `↳ ${e.explanation}`));
+      agentRow(e.vulnerable ? "vuln" : "safe", e.vulnerable ? "flag" : "ok", nodes);
+      break;
+    }
+    case "done": agentRow("note", "done", [txt(`Finished: ${e.executed} tests run, ${e.findings} flagged.`)]); break;
+  }
+}
+
+// ---- resources ----
+const SERIES = [
+  { key: "scanner", name: "Scanner", color: "var(--series-1)" },
+  { key: "lab", name: "Lab containers", color: "var(--series-2)" },
+];
+const samples = [];
+function meter(id, used, total, text) {
+  const pct = total ? Math.min(100, (used / total) * 100) : 0;
+  $(`m-${id}`).textContent = text;
+  const bar = $(`b-${id}`);
+  bar.style.width = `${pct}%`;
+  bar.className = pct >= 85 ? "high" : "";
+}
+function kvRow(label, value, indent) {
+  const tr = el("tr");
+  tr.append(el("td", indent ? "indent" : null, label), el("td", null, value));
+  return tr;
+}
+function onResources(r) {
+  meter("ram", r.system_used_mb, r.system_total_mb,
+    `${fmtMB(r.system_used_mb)} of ${fmtMB(r.system_total_mb)} (${Math.round(r.system_used_mb / r.system_total_mb * 100)}%)`);
+  meter("cpu", r.cpu_percent, 100, `${Math.round(r.cpu_percent)}%`);
+  if (r.gpu) meter("gpu", r.gpu.used_mb, r.gpu.total_mb, `${fmtMB(r.gpu.used_mb)} of ${fmtMB(r.gpu.total_mb)} · ${Math.round(r.gpu.util_percent)}% busy`);
+  else meter("gpu", 0, 0, "not available");
+
+  const rows = [kvRow("Scanner (this program)", `${fmtMB(r.scanner_mb)} · ${r.scanner_cpu_percent}% CPU`)];
+  let lab = null;
+  if (r.containers) {
+    lab = r.containers.reduce((sum, c) => sum + (c.mem_mb || 0), 0);
+    rows.push(kvRow("Lab containers", r.containers.length ? fmtMB(lab) : "none running"));
+    for (const c of r.containers) rows.push(kvRow(c.name.replace(/^dast-lab-/, "").replace(/-\d+$/, ""), fmtMB(c.mem_mb), true));
+  } else if ("containers" in r) rows.push(kvRow("Lab containers", "Docker not reachable"));
+  if ("docker_vm_mb" in r) rows.push(kvRow("Docker VM (vmmemWSL)", r.docker_vm_mb == null ? "not running" : fmtMB(r.docker_vm_mb)));
+  if ("ollama_mb" in r) rows.push(kvRow("Ollama (local LLM)", r.ollama_mb == null ? "not running" : fmtMB(r.ollama_mb)));
+  $("kv").replaceChildren(...rows);
+
+  samples.push({ ts: r.ts, scanner: r.scanner_mb, lab });
+  while (samples.length && samples[0].ts < r.ts - 300) samples.shift();
+  drawChart();
+}
+
+// ---- chart ----
+const NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs, style) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (style) Object.assign(e.style, style);
+  return e;
+}
+function niceMax(v) {
+  const p = 10 ** Math.floor(Math.log10(v));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v * 1.1) return m * p;
+  return 10 * p;
+}
+let geom = null;
+function drawChart() {
+  const svg = $("chart-svg");
+  const W = svg.clientWidth || 360, H = 150, pad = { l: 52, r: 66, t: 8, b: 20 };
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.replaceChildren();
+  geom = null;
+  if (samples.length < 2) return;
+  const t1 = samples[samples.length - 1].ts, t0 = t1 - 300;
+  const values = samples.flatMap((s) => SERIES.map((x) => s[x.key])).filter((v) => v != null);
+  const max = niceMax(Math.max(...values, 1));
+  const x = (t) => pad.l + ((t - t0) / (t1 - t0)) * (W - pad.l - pad.r);
+  const y = (v) => H - pad.b - (v / max) * (H - pad.t - pad.b);
+  for (let i = 0; i <= 3; i++) {
+    const v = (max * i) / 3;
+    svg.append(svgEl("line", { x1: pad.l, x2: W - pad.r, y1: y(v), y2: y(v) }, { stroke: "var(--grid)", strokeWidth: 1 }));
+    const label = svgEl("text", { x: pad.l - 6, y: y(v) + 4, "text-anchor": "end" });
+    label.textContent = fmtMB(v);
+    svg.append(label);
+  }
+  for (const [t, text, anchor] of [[t0, "5 min ago", "start"], [t1, "now", "end"]]) {
+    const label = svgEl("text", { x: x(t), y: H - 4, "text-anchor": anchor });
+    label.textContent = text;
+    svg.append(label);
+  }
+  const ends = [];
+  for (const s of SERIES) {
+    const pts = samples.filter((p) => p[s.key] != null);
+    if (pts.length < 2) continue;
+    const d = pts.map((p, i) => `${i ? "L" : "M"}${x(p.ts).toFixed(1)},${y(p[s.key]).toFixed(1)}`).join("");
+    svg.append(svgEl("path", { d, fill: "none" }, { stroke: s.color, strokeWidth: 2, strokeLinejoin: "round" }));
+    const last = pts[pts.length - 1];
+    ends.push({ s, y: y(last[s.key]), v: last[s.key], x: x(last.ts) });
+  }
+  // Direct labels at the line ends, nudged apart if they would overlap.
+  ends.sort((a, b) => a.y - b.y);
+  for (const e of ends) e.ly = e.y;
+  for (let i = 1; i < ends.length; i++) if (ends[i].ly - ends[i - 1].ly < 13) ends[i].ly = ends[i - 1].ly + 13;
+  for (const e of ends) {
+    svg.append(svgEl("circle", { cx: e.x, cy: e.y, r: 3 }, { fill: e.s.color }));
+    const label = svgEl("text", { x: e.x + 7, y: e.ly + 4 });
+    label.textContent = fmtMB(e.v);
+    svg.append(label);
+  }
+  geom = { x, y, pad, W, H, t0, t1 };
+}
+$("chart-svg").addEventListener("mousemove", (ev) => {
+  if (!geom) return;
+  const svg = $("chart-svg");
+  const rect = svg.getBoundingClientRect();
+  const px = ((ev.clientX - rect.left) / rect.width) * geom.W;
+  let best = samples[0];
+  for (const s of samples) if (Math.abs(geom.x(s.ts) - px) < Math.abs(geom.x(best.ts) - px)) best = s;
+  svg.querySelector(".cross")?.remove();
+  const cx = geom.x(best.ts);
+  svg.append(svgEl("line", { class: "cross", x1: cx, x2: cx, y1: geom.pad.t, y2: geom.H - geom.pad.b }, { stroke: "var(--text-secondary)", strokeWidth: 1 }));
+  const tip = $("tip");
+  tip.replaceChildren(el("div", "muted", clock(best.ts)));
+  for (const s of SERIES) {
+    const row = el("div");
+    const sw = el("span", "sw");
+    sw.style.background = s.color;
+    row.append(sw, document.createTextNode(`${s.name}: ${fmtMB(best[s.key])}`));
+    tip.append(row);
+  }
+  tip.style.display = "block";
+  const left = (cx / geom.W) * rect.width;
+  tip.style.left = `${left > rect.width / 2 ? left - tip.offsetWidth - 10 : left + 10}px`;
+});
+$("chart-svg").addEventListener("mouseleave", () => {
+  $("tip").style.display = "none";
+  $("chart-svg").querySelector(".cross")?.remove();
+});
+window.addEventListener("resize", drawChart);
+
+// ---- event stream ----
+function fillSelect(id, options) {
+  const select = $(id);
+  const chosen = select.value;
+  select.replaceChildren(...options.map((o) => {
+    const opt = el("option", null, o.text);
+    opt.value = o.value;
+    if (o.disabled) opt.disabled = true;
+    return opt;
+  }));
+  if (options.some((o) => o.value === chosen && !o.disabled)) select.value = chosen;
+  else { const first = options.find((o) => !o.disabled); if (first) select.value = first.value; }
+}
+function onHello(e) {
+  catalog = e.checks;
+  const targets = e.targets || [];
+  $("targets-list").replaceChildren(...targets.map((t) => { const o = el("option"); o.value = t; return o; }));
+  if (!$("target").value && targets.length) $("target").value = targets[0];
+  fillSelect("engine", (e.engines || []).map((x) => ({
+    value: x.id, text: x.available ? x.name : `${x.name} — ${x.note || "unavailable"}`, disabled: !x.available })));
+  syncEngine();
+  const models = e.models || [];
+  fillSelect("model", models.length
+    ? models.map((m) => ({ value: `${m.role}:${m.model}`, text: `${m.role}: ${m.model} (${m.local ? "local" : m.host})` }))
+    : [{ value: "", text: "No model configured", disabled: true }]);
+  browserLogin = !!e.browser_login;
+  const authBox = $("authenticate");
+  // Auth is possible with a scope account OR a login script (browser), so don't force it off.
+  if (e.auth_account) authBox.title = `Log in as ${e.auth_account} and test the login form.`;
+  else authBox.title = "Log in with a login script (below) before scanning.";
+  if (e.login_script && !$("login-script").value) $("login-script").value = e.login_script;
+  syncAuth();
+  setKill(e.kill_switch);
+  reset();
+  setStatus(e.status);
+  $("run-dir").textContent = e.run_dir || "—";
+  msg(e.status === "idle" ? "Pick a target and press Start scan." : "");
+}
+function handle(e) {
+  switch (e.type) {
+    case "hello": onHello(e); break;
+    case "scan.started":
+      reset();
+      S.started = e.ts; S.maxPages = e.max_pages; S.engine = e.engine;
+      setStatus("running");
+      $("run-dir").textContent = e.run_dir;
+      msg(`Scanning ${e.target} — up to ${e.max_pages} pages, depth ${e.max_depth}` + (e.active ? ", active tests on" : ", passive only"));
+      break;
+    case "request": addRequest(e); break;
+    case "page": S.pages++; renderProgress(); break;
+    case "endpoint": upsertEndpoint(e.endpoint); break;
+    case "check": updateCheck(e.check); break;
+    case "llm": onLLM(e); break;
+    case "agent": onAgent(e); break;
+    case "progress": onProgress(e); break;
+    case "auth": {
+      const label = $("auth-label");
+      label.querySelector(".authdot")?.remove();
+      const dot = el("span", "authdot", e.status === "authenticated" ? " ✓" : " ✗");
+      dot.style.color = e.status === "authenticated" ? "var(--good-text)" : "var(--critical)";
+      label.append(dot);
+      break;
+    }
+    case "log": msg(e.message); break;
+    case "scan.finished": {
+      S.finished = e.ts;
+      if (S.prog) { S.prog.done = true; renderProgress(); }
+      setStatus(e.status);
+      const s = e.summary || {};
+      const counts = s.pages != null ? `${s.pages} pages, ${s.endpoints} endpoints, ${s.failing_checks} failing checks. ` : "";
+      msg(`${LABELS[e.status]}${e.message ? `: ${e.message}` : ""}. ${counts}Results saved to the folder below.`);
+      break;
+    }
+    case "resources": onResources(e); return;
+  }
+  updateTilesSoon();
+}
+const source = new EventSource("/events");
+source.onmessage = (m) => handle(JSON.parse(m.data));
+source.onerror = () => { $("status-text").textContent = "Reconnecting…"; };
+</script>
+</body>
+</html>

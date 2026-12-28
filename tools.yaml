@@ -1,0 +1,24 @@
+# Limits for the external tools the "Combined" engine drives.
+# They make their own requests (not via the gateway), so the combined engine only
+# ever runs them against the in-scope, loopback target you choose.
+#
+# Tool paths are NOT set here: they default to the binaries bundled inside this
+# project under ./tools (resolved relative to the package, so the whole project
+# folder can be a single antivirus exclusion). Uncomment and set a path below only
+# to override one, e.g.:
+#   dalfox: "C:\\path\\to\\dalfox.exe"   (or "/opt/tools/dalfox" on Linux/macOS)
+
+wordlist: ""   # empty = the bundled small list
+python: ""     # empty = the interpreter running the console
+
+# Which pipeline stages run.
+fingerprint: true
+crawl: true
+dir_discovery: true
+vuln_scan: true    # nuclei
+sqli: true         # sqlmap
+xss: true          # dalfox
+
+# Bounds so a scan stays reasonable.
+max_param_urls: 15     # how many parameterised URLs go to sqlmap/dalfox
+per_tool_seconds: 420

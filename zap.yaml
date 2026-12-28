@@ -1,0 +1,9 @@
+# How the console reaches the OWASP ZAP daemon. Start the daemon with `dast zap`.
+# ZAP makes its own requests (it does NOT go through the gateway), so it is only
+# ever pointed at in-scope, loopback targets.
+host: "127.0.0.1"
+port: 8090
+api_key: "dast-zap"
+spider: true          # run the traditional spider before the active scan
+active_scan: true     # run the active (attacking) scan — the slow part
+max_scan_seconds: 900 # give up on the spider / active scan after this long

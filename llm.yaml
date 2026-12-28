@@ -1,0 +1,22 @@
+# Each role can use a different model. Any OpenAI-compatible API works.
+max_total_tokens: 200000     # per run, across all roles
+
+roles:
+  # qwen2.5:3b is an instruct model: fast and light on a 4 GB GPU, with no slow
+  # "thinking" phase. qwen3:4b is also installed but reasons for ~30-60s per call
+  # on this hardware, which is too slow for live triage.
+  planner:
+    base_url: "http://localhost:11434/v1"
+    model: "qwen2.5:3b"
+  triage:
+    base_url: "http://localhost:11434/v1"
+    model: "qwen2.5:3b"
+
+# Example hosted planner (scan data leaves this machine):
+#  planner:
+#    base_url: "https://<provider>/v1"
+#    model: "<large-open-model>"
+#    api_key_env: "PLANNER_API_KEY"     # name of the variable, never the key
+#    allow_external: true
+#    structured_output: "json_object"   # if the host lacks json_schema
+#    extra_body: {}                     # provider-specific request fields
